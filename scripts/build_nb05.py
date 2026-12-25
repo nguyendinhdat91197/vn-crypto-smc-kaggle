@@ -52,6 +52,11 @@ def resolve_data_file(kaggle_rel: str, local_rel: str) -> Path:
     k_path = KAGGLE_INPUT / kaggle_rel
     if k_path.exists():
         return k_path
+    if KAGGLE_INPUT.exists():
+        fname = Path(kaggle_rel).name
+        matches = list(KAGGLE_INPUT.rglob(fname))
+        if matches:
+            return matches[0]
     l_path = LOCAL_DATA / local_rel
     if l_path.exists():
         return l_path
@@ -965,7 +970,10 @@ plt.show()
 
 # --- Biểu đồ 4: Monthly Returns Heatmap cho cả 2 chiến lược tiêu biểu ---
 def plot_monthly_heatmap(ax, eq_s: pd.Series, title: str):
-    m_eq = eq_s.resample("ME").last().ffill()
+    try:
+        m_eq = eq_s.resample("ME").last().ffill()
+    except ValueError:
+        m_eq = eq_s.resample("M").last().ffill()
     m_ret = m_eq.pct_change() * 100.0
     # Tháng đầu tiên so với vốn ban đầu
     m_ret.iloc[0] = (m_eq.iloc[0] / eq_s.iloc[0] - 1.0) * 100.0

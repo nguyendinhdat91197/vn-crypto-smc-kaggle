@@ -37,7 +37,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-import mplfinance as mpf
+try:
+    import mplfinance as mpf
+except ImportError:
+    import subprocess, sys
+    subprocess.check_call([sys.executable, '-m', 'pip', 'install', '-q', 'mplfinance'])
+    import mplfinance as mpf
 
 warnings.filterwarnings("ignore")
 pd.set_option("display.max_columns", 20)
@@ -53,6 +58,11 @@ def resolve_data_file(kaggle_rel: str, local_rel: str) -> Path:
     k_path = KAGGLE_INPUT / kaggle_rel
     if k_path.exists():
         return k_path
+    if KAGGLE_INPUT.exists():
+        fname = Path(kaggle_rel).name
+        matches = list(KAGGLE_INPUT.rglob(fname))
+        if matches:
+            return matches[0]
     l_path = LOCAL_DATA / local_rel
     if l_path.exists():
         return l_path
@@ -369,7 +379,8 @@ ax.legend(fontsize=9)
 ax = axes[0, 1]
 assets_order = ["VNINDEX_1D", "FPT_1D", "HPG_1D", "BTC_1D", "BTC_4H"]
 box_data = [pa_data[a]["range_pct"].dropna().clip(0, 15) for a in assets_order]
-bp = ax.boxplot(box_data, tick_labels=assets_order, patch_artist=True, showfliers=False)
+bp = ax.boxplot(box_data, patch_artist=True, showfliers=False)
+ax.set_xticklabels(assets_order)
 for patch, a in zip(bp["boxes"], assets_order):
     patch.set_facecolor(colors[a])
     patch.set_alpha(0.65)

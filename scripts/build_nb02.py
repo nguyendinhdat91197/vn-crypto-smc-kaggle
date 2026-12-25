@@ -51,6 +51,11 @@ def resolve_data_file(kaggle_rel: str, local_rel: str) -> Path:
     k_path = KAGGLE_INPUT / kaggle_rel
     if k_path.exists():
         return k_path
+    if KAGGLE_INPUT.exists():
+        fname = Path(kaggle_rel).name
+        matches = list(KAGGLE_INPUT.rglob(fname))
+        if matches:
+            return matches[0]
     l_path = LOCAL_DATA / local_rel
     if l_path.exists():
         return l_path
