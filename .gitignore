@@ -1,0 +1,20 @@
+# Raw Kaggle datasets (downloaded via scripts/download_kaggle_data.py or mounted at /kaggle/input)
+data/
+
+# Python / Jupyter artifacts
+__pycache__/
+*.py[cod]
+.venv/
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Secrets & Kaggle credentials
+kaggle.json
+access_token
+.env
+*.pem
+*.key
+
+# OS / Editor
+.DS_Store
+Thumbs.db

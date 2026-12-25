@@ -1,0 +1,18 @@
+{
+  "id": "YOUR_KAGGLE_USERNAME/05-smc-strategy-backtest-validation",
+  "title": "05 SMC Strategy Backtest Validation (VN30 & BTC)",
+  "code_file": "../notebooks/05_smc_strategy_backtest_validation.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": "true",
+  "enable_gpu": "false",
+  "enable_tpu": "false",
+  "enable_internet": "false",
+  "dataset_sources": [
+    "bolongv/stock-prices-vn30-index-vietnam-82025",
+    "keithvo/vnstockdata",
+    "novandraanugrah/bitcoin-historical-datasets-2018-2024"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

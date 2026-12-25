@@ -1,0 +1,16 @@
+Asset,EntryType,Count,Avg +5 (%),Avg +10 (%),Avg +20 (%),WinRate +10 (%)
+VNINDEX_1D,1. Chase BULL_BOS,16,1.36,2.15,2.55,81.2
+VNINDEX_1D,2. Retest Bullish OB,16,-0.45,-1.0,-0.76,43.8
+VNINDEX_1D,3. Retest Bull FVG (Trend),89,0.06,-0.23,1.17,50.6
+FPT_1D,1. Chase BULL_BOS,26,1.01,1.37,3.3,46.2
+FPT_1D,2. Retest Bullish OB,26,1.06,1.82,5.37,61.5
+FPT_1D,3. Retest Bull FVG (Trend),91,1.13,1.71,5.04,51.6
+HPG_1D,1. Chase BULL_BOS,20,1.39,3.14,9.19,65.0
+HPG_1D,2. Retest Bullish OB,22,-0.8,0.38,3.98,59.1
+HPG_1D,3. Retest Bull FVG (Trend),74,1.31,2.38,4.32,64.9
+BTC_1D,1. Chase BULL_BOS,30,0.89,2.03,3.03,56.7
+BTC_1D,2. Retest Bullish OB,35,0.87,1.95,3.3,60.0
+BTC_1D,3. Retest Bull FVG (Trend),55,0.66,2.34,3.68,52.7
+BTC_4H,1. Chase BULL_BOS,211,0.28,0.56,1.15,50.7
+BTC_4H,2. Retest Bullish OB,315,-0.09,0.12,0.41,52.4
+BTC_4H,3. Retest Bull FVG (Trend),355,0.01,0.16,0.63,50.7

@@ -1,0 +1,6 @@
+Asset,Total FVGs,ATO Gap FVG (%),FVG Fill Rate 35b (%),Median Bars to Fill,Total OBs,OB Retest Rate (%),OB + FVG Conf (%)
+VNINDEX_1D,266,15.8,82.3,2.0,49,67.3,67.3
+FPT_1D,217,63.6,88.0,1.0,59,78.0,40.7
+HPG_1D,221,72.9,84.6,1.0,56,75.0,39.3
+BTC_1D,199,0.0,74.4,1.0,90,72.2,24.4
+BTC_4H,1041,0.0,83.8,2.0,759,79.8,20.0
