@@ -21,7 +21,7 @@ cells.append(nbf.v4.new_markdown_cell(
 r"""# Bước 5 (Tổng kết Thực chiến): Backtest Chiến lược SMC Chuẩn Quant — Quản trị Vốn, Phí/Thuế, T+2.5 & Kiểm chứng Out-of-Sample
 
 > **Mục tiêu học tập:**
-> Gom toàn bộ 4 bước đã kiểm chứng thành **2 Chiến lược SMC hoàn chỉnh, may đo riêng cho từng thị trường**, chạy trên **Backtest Engine chuẩn Quant (Zero Look-Ahead Bias)**:
+> Gom toàn bộ 4 bước đã kiểm chứng thành **2 Chiến lược SMC hoàn chỉnh, may đo riêng cho từng thị trường**, chạy trên **Backtest Engine chuẩn Quant **:
 > 1. **Kỷ luật Backtest nghiêm ngặt (không tô hồng):**
 >    - Tín hiệu đóng cửa ở nến `t` → **khớp lệnh tại giá mở cửa nến `t+1` (`Open[t+1]`)**.
 >    - Nếu trong cùng 1 nến cả `SL` và `TP` đều nằm trong `[Low, High]` → **luôn giả định dính `SL` trước** (*conservative fill*).
@@ -108,8 +108,13 @@ START_DATE = "2020-08-03"
 SPLIT_DATE = "2023-08-03"  # IS: 3 năm đầu (2020-08 -> 2023-08) | OOS: 2 năm cuối (2023-08 -> 2025-08)
 END_DATE   = "2025-08-01"
 
-VN30_BASKET = ["FPT", "HPG", "VCB", "TCB", "MBB", "ACB", "SSI", "MWG", "CTG", "STB"]
-vn_stocks = {t: load_vn30_ticker(t).loc[START_DATE:END_DATE].copy() for t in VN30_BASKET}
+# Rổ chính: MỌI mã trong dataset có dữ liệu từ đầu kỳ (không tự tay chọn mã -> tránh Selection Bias)
+_vn_dir = resolve_data_file("stock-prices-vn30-index-vietnam-82025/vn30_dataset/FPT.csv", "vn30/vn30_dataset/FPT.csv").parent
+_vn_all = {p.stem: load_vn30_ticker(p.stem) for p in sorted(_vn_dir.glob("*.csv"))}
+vn_stocks = {t: df.loc[START_DATE:END_DATE].copy() for t, df in _vn_all.items() if df.index.min() <= pd.Timestamp(START_DATE)}
+VN_UNIVERSE = list(vn_stocks)
+# 10 mã "chọn tay" ở phiên bản cũ: CHỈ giữ lại để minh họa Selection Bias (mục 2b)
+HANDPICKED_10 = ["FPT", "HPG", "VCB", "TCB", "MBB", "ACB", "SSI", "MWG", "CTG", "STB"]
 vnindex_1d = load_vnindex_1d().loc["2020-01-01":END_DATE].copy()
 
 btc_4h_all = load_btc_csv("btc_4h_data_2018_to_2025.csv")
@@ -122,7 +127,7 @@ btc_1d = btc_1d_all.loc["2020-02-01":END_DATE].copy()
 btc_4h = btc_4h_all.loc[START_DATE:END_DATE].copy()
 btc_1h = btc_1h_all.loc[START_DATE:END_DATE].copy()
 
-print(f"Đã nạp {len(vn_stocks)} cổ phiếu VN30 ({VN30_BASKET}), VNINDEX ({len(vnindex_1d)}d), BTC 4H ({len(btc_4h)}), BTC 1H ({len(btc_1h)})")
+print(f"Đã nạp {len(vn_stocks)} cổ phiếu VN30 ({VN_UNIVERSE}), VNINDEX ({len(vnindex_1d)}d), BTC 4H ({len(btc_4h)}), BTC 1H ({len(btc_1h)})")
 print(f"Mốc chia IS / OOS: {START_DATE} -> {SPLIT_DATE} (IS) | {SPLIT_DATE} -> {END_DATE} (OOS)")
 """
 ))
@@ -284,8 +289,9 @@ def compute_performance_metrics(equity_series: pd.Series, trades_df: pd.DataFram
     if len(eq) < 2:
         return {"Strategy": name}
 
-    # Chuẩn hóa về lợi suất ngày để tính Sharpe & CAGR công bằng cho cả 1D, 4H, 1H
-    daily_eq = eq.resample("1D").last().ffill()
+    # Lấy NAV cuối mỗi ngày CÓ giao dịch (VN: ~250 ngày/năm, BTC: 365). Không chèn cuối tuần/ngày lễ,
+    # vì các ngày lợi suất 0% giả đó làm Sharpe của VN bị thấp đi khi vẫn nhân sqrt(252).
+    daily_eq = eq.groupby(eq.index.normalize()).last()
     daily_ret = daily_eq.pct_change().dropna()
     total_ret = (eq.iloc[-1] / eq.iloc[0] - 1.0) * 100.0
     years = max((eq.index[-1] - eq.index[0]).days / 365.25, 0.01)
@@ -326,14 +332,15 @@ def compute_performance_metrics(equity_series: pd.Series, trades_df: pd.DataFram
 ))
 
 cells.append(nbf.v4.new_markdown_cell(
-"""## 2. Chiến lược A — Backtest Danh mục Chứng khoán VN (10 Cổ phiếu VN30, Khung `1D`, Long-only, Quy tắc T+2.5, Phí+Thuế 0.25%)
+"""## 2. Chiến lược A — Backtest Danh mục Chứng khoán VN (toàn bộ mã VN30 đủ lịch sử, Khung `1D`, Long-only, Quy tắc T+2.5, Phí+Thuế 0.25%)
 
 ### Bộ quy tắc (tổng hợp trực tiếp từ Bước 1–4):
 - **Bộ lọc Thị trường chung (Market Regime):** Chỉ mở lệnh mới khi **`VNINDEX 1D` có cấu trúc SMC Tăng (`smc_trend == +1`) HOẶC `Close > EMA50`** (nhân quả tại cuối phiên `t`, không nhìn trước ngày `t+1`).
 - **Tín hiệu mua trên từng mã VN30:** Cổ phiếu đang ở cấu trúc Tăng (`smc_trend == +1`) **VÀ** nến `t` hồi về chạm **`Bullish OB` / `Bullish FVG` (bao gồm `ATO Gap FVG`)** nhưng đóng cửa giữ vững trên đáy POI.
-- **Khớp lệnh:** Mua tại **`Open[t+1]`** (nếu giá mở cửa `t+1` chưa gãy SL và biên SL hợp lệ trong khoảng `2.5% – 9.0%`).
+- **Khớp lệnh:** Mua tại **`Open[t+1]`** (nếu giá mở cửa `t+1` chưa gãy SL và biên SL hợp lệ trong khoảng `2.5% – 9.5%`).
 - **Quản trị danh mục:** Vốn khởi điểm `100,000,000 VND`, tối đa **5 vị thế cùng lúc**, mỗi lệnh rủi ro **`1.0%` vốn** (và tối đa `20%` vốn mỗi mã — không dùng margin!).
 - **Quy tắc T+2.5:** Lệnh mua ở ngày `entry_i` **chỉ được phép bán từ ngày `entry_i + 2` trở đi**!
+- **Rổ cổ phiếu:** tất cả mã trong dataset có dữ liệu từ đầu kỳ, không tự chọn mã. *Hạn chế còn lại:* dataset là danh sách VN30 gần đây, nên vẫn còn **Survivorship Bias** (các mã đã rớt khỏi VN30 không có mặt).
 - **So sánh 3 kịch bản chốt lời:**
   1. **Fixed `2R`**
   2. **Fixed `3R`**
@@ -342,7 +349,7 @@ cells.append(nbf.v4.new_markdown_cell(
 ))
 
 cells.append(nbf.v4.new_code_cell(
-"""# Chuẩn bị tín hiệu nhân quả cho VNINDEX & 10 mã VN30
+"""# Chuẩn bị tín hiệu nhân quả cho VNINDEX & toàn bộ rổ VN30
 vni_smc, _ = run_smc_core(vnindex_1d, k=5)
 vni_regime = ((vni_smc["smc_trend"] == 1) | (vni_smc["Close"] > vni_smc["ema50"])).reindex(vn_stocks["FPT"].index).ffill().fillna(False)
 
@@ -358,7 +365,7 @@ def backtest_vn30_portfolio(
     exit_mode: str = "hybrid",   # "2R", "3R", "hybrid"
     risk_pct: float = 0.01,
     max_positions: int = 5,
-    max_alloc_pct: float = 0.25,
+    max_alloc_pct: float = 0.20,
     fee_rt: float = 0.0025,      # 0.25% khứ hồi (phí mua + phí bán + thuế TNCN 0.1%)
     t_plus_lock: int = 2,        # T+2.5 -> chỉ được bán từ bar entry_i + 2
     start_capital: float = 100_000_000.0,
@@ -511,7 +518,7 @@ def backtest_vn30_portfolio(
     eq_s = pd.Series([v for _, v in eq_curve], index=[d for d, _ in eq_curve], name=f"VN30_SMC_{exit_mode}")
     return eq_s, pd.DataFrame(trades)
 
-# Chạy cả 3 kịch bản chốt lời + Benchmark (VNINDEX & VN30-10 Equal Weight)
+# Chạy cả 3 kịch bản chốt lời + Benchmark (VNINDEX & Equal Weight cùng rổ)
 vn_bt = {}
 for mode in ["2R", "3R", "hybrid"]:
     vn_bt[mode] = backtest_vn30_portfolio(vn_enriched, vni_regime, exit_mode=mode)
@@ -527,12 +534,45 @@ vn_summary = [
     compute_performance_metrics(vn_bt["3R"][0], vn_bt["3R"][1], 252, "VN30 SMC (Fixed 3R)"),
     compute_performance_metrics(vn_bt["hybrid"][0], vn_bt["hybrid"][1], 252, "VN30 SMC (2R Partial + Trail)"),
     compute_performance_metrics(vni_bh, None, 252, "Benchmark: Buy & Hold VNINDEX"),
-    compute_performance_metrics(vn30_eqw_bh, None, 252, "Benchmark: VN30-10 Equal Weight"),
+    compute_performance_metrics(vn30_eqw_bh, None, 252, "Benchmark: Equal Weight cùng rổ"),
 ]
 vn_summary_df = pd.DataFrame(vn_summary)
-print("=== KẾT QUẢ BACKTEST CHIẾN LƯỢC A: DANH MỤC 10 CỔ PHIẾU VN30 (2020–2025, T+2.5, PHÍ 0.25%) ===")
+print("=== KẾT QUẢ BACKTEST CHIẾN LƯỢC A: DANH MỤC VN30 (2020–2025, T+2.5, PHÍ 0.25%) ===")
 print(vn_summary_df.to_string(index=False))
 vn_summary_df.to_csv(OUTPUT_DIR / "step5_vn30_backtest_summary.csv", index=False)
+"""
+))
+
+cells.append(nbf.v4.new_markdown_cell(
+"""## 2b. Bài học Selection Bias — Cùng một luật, chỉ đổi danh sách cổ phiếu
+
+Nếu ta tự chọn 10 mã "quen thuộc" (thường là những mã đã tăng tốt), backtest sẽ đẹp lên **mà luật giao dịch không hề tốt hơn**. Bảng dưới giữ nguyên luật Hybrid, chỉ thay rổ:
+- **10 mã chọn tay** vs **toàn bộ rổ** vs **các mã không được chọn**.
+- **Xáo trộn thứ tự ưu tiên mã 20 lần:** khi nhiều mã cùng có tín hiệu mà chỉ còn ít chỗ trống, thứ tự duyệt quyết định mã nào được mua. Nếu kết quả dao động mạnh thì một phần thành tích chỉ là may rủi.
+"""
+))
+
+cells.append(nbf.v4.new_code_cell(
+"""def run_subset(tickers):
+    return backtest_vn30_portfolio({t: vn_enriched[t] for t in tickers}, vni_regime, exit_mode="hybrid")
+
+not_picked = [t for t in VN_UNIVERSE if t not in HANDPICKED_10]
+bias_rows = [
+    compute_performance_metrics(*run_subset(HANDPICKED_10), 252, "10 mã chọn tay"),
+    compute_performance_metrics(*run_subset(VN_UNIVERSE), 252, f"Toàn bộ rổ ({len(VN_UNIVERSE)} mã)"),
+    compute_performance_metrics(*run_subset(not_picked), 252, f"Các mã không được chọn ({len(not_picked)} mã)"),
+]
+bias_df = pd.DataFrame(bias_rows).rename(columns={"Strategy": "Universe"})
+print("=== SELECTION BIAS: CÙNG LUẬT HYBRID, KHÁC RỔ CỔ PHIẾU ===")
+print(bias_df.to_string(index=False))
+bias_df.to_csv(OUTPUT_DIR / "step5_vn30_selection_bias.csv", index=False)
+
+rng = np.random.default_rng(42)
+order_rets = []
+for _ in range(20):
+    eq_o, _tr = run_subset(list(rng.permutation(VN_UNIVERSE)))
+    order_rets.append((eq_o.iloc[-1] / eq_o.iloc[0] - 1.0) * 100.0)
+print(f"\\nTổng lời khi xáo trộn thứ tự ưu tiên 20 lần: min {min(order_rets):.1f}% | trung vị {np.median(order_rets):.1f}% | max {max(order_rets):.1f}%")
 """
 ))
 
@@ -542,7 +582,7 @@ cells.append(nbf.v4.new_markdown_cell(
 ### Bộ quy tắc (kế thừa trực tiếp phát hiện Bước 4):
 - **Khung lớn (`1D` nhân quả — ngày $D-1$):** Khóa hướng xu hướng `htf_trend` và danh sách vùng `HTF OB/FVG 1D` đang hiệu lực.
 - **Khung nhỏ (`4H` hoặc `1H`):** Khi giá vừa chạm vào `HTF POI 1D` (trong cửa sổ `lookback` nến gần nhất) **VÀ** khung nhỏ xuất hiện tín hiệu xác nhận **`LTF BULL_CHOCH / BULL_BOS / SSL_SWEEP`** (với chiều Long) hoặc **`LTF BEAR_CHOCH / BEAR_BOS / BSL_SWEEP`** (với chiều Short).
-- **Khớp lệnh:** Vào lệnh tại **`Open[t+1]`**; đặt SL dưới đáy Swing `LTF` gần nhất (`- 0.20 × ATR_LTF` buffer chống quét râu), giới hạn SL trong `[0.8%, 5.5%]`.
+- **Khớp lệnh:** Vào lệnh tại **`Open[t+1]`** và **kiểm tra SL ngay từ chính nến vào lệnh**; đặt SL dưới đáy Swing `LTF` gần nhất (`- 0.20 × ATR_LTF` buffer chống quét râu), giới hạn SL trong `[0.8%, 5.5%]`.
 - **Quản trị vốn:** Rủi ro **`1.0%` vốn/lệnh**, tối đa **1 vị thế cùng lúc**, giới hạn đòn bẩy tối đa **`2.0×`**, phí + trượt giá **`0.10%`/vòng**.
 """
 ))
@@ -759,6 +799,20 @@ def backtest_btc_mtf(
                         "partial_taken": False, "realized_pnl": 0.0,
                     }
 
+            # 2b. SL có thể bị quét NGAY trên nến vào lệnh (lệnh mở ở Open[i], Low/High[i] xảy ra sau đó)
+            if pos is not None and ((l <= pos["sl"]) if pos["side"] == 1 else (h >= pos["sl"])):
+                ret_gross = ((pos["sl"] - pos["entry_p"]) / pos["entry_p"]) * pos["side"]
+                pnl_net = pos["notional"] * (ret_gross - fee_rt)
+                equity += pnl_net
+                trades.append({
+                    "side": "LONG" if pos["side"] == 1 else "SHORT",
+                    "entry_date": pos["entry_date"], "exit_date": dates[i],
+                    "entry_price": pos["entry_p"], "exit_price": pos["sl"],
+                    "pnl_net": pnl_net, "r_mult": pnl_net / pos["init_risk_usd"],
+                    "reason": "SL_entry_bar",
+                })
+                pos = None
+
         # 3. Mark-to-market equity cuối nến i
         if pos is not None:
             unr = pos["notional"] * (((c - pos["entry_p"]) / pos["entry_p"]) * pos["side"])
@@ -803,34 +857,46 @@ btc_summary_df.to_csv(OUTPUT_DIR / "step5_btc_backtest_summary.csv", index=False
 cells.append(nbf.v4.new_markdown_cell(
 """## 4. Kiểm chứng Chống Overfitting: In-Sample (`2020–2023`) vs Out-of-Sample (`2023–2025`)
 
-Một chiến lược chỉ đáng tin khi **vẫn giữ được lợi thế dương trong 2 năm Out-of-Sample (`2023-08` → `2025-08`)** — giai đoạn hoàn toàn độc lập với 3 năm đầu!
+Một chiến lược chỉ đáng tin khi **vẫn giữ được lợi thế trong 2 năm Out-of-Sample (`2023-08` → `2025-08`)**.
+
+**Quy tắc chọn:** biến thể đại diện được chọn **chỉ theo Sharpe In-Sample**, rồi mới xem kết quả Out-of-Sample. Nếu chọn theo Sharpe cả giai đoạn thì OOS đã bị "nhìn trộm".
+
+**Hạn chế cần nhớ:** ý tưởng luật ở Bước 1–4 được rút ra từ dữ liệu trọn 5 năm, nên OOS ở đây vẫn **chưa hoàn toàn độc lập**. Kiểm chứng sạch nhất là chạy tiếp trên dữ liệu sau `2025-08`.
 """
 ))
 
 cells.append(nbf.v4.new_code_cell(
 """def eval_is_oos(eq_s: pd.Series, tr_df: pd.DataFrame, ann_days: int, label: str) -> list[dict]:
     out = []
-    for period_name, s_d, e_d in [("In-Sample (2020-2023)", START_DATE, SPLIT_DATE), ("Out-of-Sample (2023-2025)", SPLIT_DATE, END_DATE)]:
-        eq_sub = eq_s.loc[s_d:e_d]
-        tr_sub = tr_df[(tr_df["exit_date"] >= s_d) & (tr_df["exit_date"] <= e_d)] if len(tr_df) else tr_df
+    split = pd.Timestamp(SPLIT_DATE)
+    for period_name, is_part in [("In-Sample (2020-2023)", True), ("Out-of-Sample (2023-2025)", False)]:
+        eq_sub = eq_s[eq_s.index < split] if is_part else eq_s[eq_s.index >= split]
+        tr_sub = tr_df[(tr_df["exit_date"] < split) == is_part] if tr_df is not None and len(tr_df) else tr_df
         m = compute_performance_metrics(eq_sub, tr_sub, ann_days, f"{label} | {period_name}")
         m["Period"] = period_name
         m["Model"] = label
         out.append(m)
     return out
 
-# Chọn đại diện tiêu biểu của từng thị trường để kiểm chứng IS vs OOS
-best_vn_mode = max(["2R", "3R", "hybrid"], key=lambda m: compute_performance_metrics(vn_bt[m][0], vn_bt[m][1], 252)["Sharpe"])
-best_btc_lbl = max([c[0] for c in btc_configs], key=lambda k: compute_performance_metrics(btc_bt[k][0], btc_bt[k][1], 365)["Sharpe"])
+# Chọn đại diện của từng thị trường CHỈ bằng Sharpe In-Sample (không nhìn OOS)
+def is_sharpe(bt, ann_days):
+    return eval_is_oos(bt[0], bt[1], ann_days, "")[0]["Sharpe"]
 
-print(f"Best VN30 variant by Sharpe: VN30 SMC ({best_vn_mode})")
-print(f"Best BTC  variant by Sharpe: {best_btc_lbl}")
+best_vn_mode = max(["2R", "3R", "hybrid"], key=lambda m: is_sharpe(vn_bt[m], 252))
+best_btc_lbl = max([c[0] for c in btc_configs], key=lambda k: is_sharpe(btc_bt[k], 365))
+
+print(f"Best VN30 variant by In-Sample Sharpe: VN30 SMC ({best_vn_mode})")
+print(f"Best BTC  variant by In-Sample Sharpe: {best_btc_lbl}")
 
 isoos_rows = []
 isoos_rows.extend(eval_is_oos(vn_bt[best_vn_mode][0], vn_bt[best_vn_mode][1], 252, f"VN30 SMC ({best_vn_mode})"))
 isoos_rows.extend(eval_is_oos(btc_bt[best_btc_lbl][0], btc_bt[best_btc_lbl][1], 365, best_btc_lbl))
-# Thêm 1 biến thể BTC 4H để đối chiếu
-isoos_rows.extend(eval_is_oos(btc_bt["BTC 1D->4H Long (3R)"][0], btc_bt["BTC 1D->4H Long (3R)"][1], 365, "BTC 1D->4H Long (3R)"))
+# Thêm các biến thể BTC 4H khác để đối chiếu
+CMP_LBLS = [l for l in ["BTC 1D->4H Long (Hybrid)", "BTC 1D->4H Long (3R)"] if l != best_btc_lbl]
+for lbl in CMP_LBLS:
+    isoos_rows.extend(eval_is_oos(*btc_bt[lbl], 365, lbl))
+isoos_rows.extend(eval_is_oos(vni_bh, None, 252, "Benchmark: VNINDEX"))
+isoos_rows.extend(eval_is_oos(btc_bh, None, 365, "Benchmark: BTC"))
 
 isoos_df = pd.DataFrame(isoos_rows)[["Model", "Period", "Trades", "WinRate (%)", "Profit Factor", "Expectancy (R)", "Total Ret (%)", "MaxDD (%)", "Sharpe"]]
 print("\\n=== KIỂM CHỨNG IN-SAMPLE vs OUT-OF-SAMPLE ===")
@@ -854,7 +920,7 @@ vn_curves = [
     ("VN30 SMC (Fixed 3R)", vn_bt["3R"][0], "#7C3AED", 1.7, "-"),
     ("VN30 SMC (2R Partial + Trail)", vn_bt["hybrid"][0], "#059669", 2.3, "-"),
     ("Buy & Hold VNINDEX", vni_bh, "#6B7280", 1.5, "--"),
-    ("VN30-10 Equal Weight B&H", vn30_eqw_bh, "#D97706", 1.5, ":"),
+    ("Equal Weight B&H cùng rổ", vn30_eqw_bh, "#D97706", 1.5, ":"),
 ]
 for lbl, eq, col, lw, ls in vn_curves:
     norm_eq = (eq / eq.iloc[0] - 1.0) * 100.0
@@ -868,7 +934,7 @@ for lbl, eq, col, lw, ls in vn_curves:
 ax1.axvline(split_ts, color="#DC2626", ls="--", lw=1.3)
 ax2.axvline(split_ts, color="#DC2626", ls="--", lw=1.3)
 ax1.text(split_ts, ax1.get_ylim()[1] * 0.92, "  ← In-Sample | Out-of-Sample →", color="#DC2626", fontsize=9.5, fontweight="bold")
-ax1.set_title("Chiến lược A: Danh mục 10 Cổ phiếu VN30 SMC (Long-only, T+2.5, Phí+Thuế 0.25%, 1% Risk/lệnh)", fontsize=13.5, fontweight="bold")
+ax1.set_title(f"Chiến lược A: Danh mục VN30 SMC ({len(VN_UNIVERSE)} mã, Long-only, T+2.5, Phí+Thuế 0.25%, 1% Risk/lệnh)", fontsize=13.5, fontweight="bold")
 ax1.set_ylabel("Lợi nhuận tích lũy (%)")
 ax1.legend(loc="upper left", fontsize=9)
 ax2.set_ylabel("Drawdown (%)")
@@ -898,7 +964,7 @@ for lbl, col, lw, ls in btc_plot_list:
 
 # Vẽ Buy & Hold BTC trên trục Drawdown để thấy rõ MaxDD -76.6% của B&H
 bh_dd = (btc_bh / btc_bh.cummax() - 1.0) * 100.0
-ax2.plot(bh_dd.index, bh_dd.values, label="Buy & Hold BTC (MaxDD -76.6%)", color="#6B7280", lw=1.3, ls="--")
+ax2.plot(bh_dd.index, bh_dd.values, label=f"Buy & Hold BTC (MaxDD {bh_dd.min():.1f}%)", color="#6B7280", lw=1.3, ls="--")
 
 ax1.axvline(split_ts, color="#DC2626", ls="--", lw=1.3)
 ax2.axvline(split_ts, color="#DC2626", ls="--", lw=1.3)
@@ -946,7 +1012,7 @@ ax.set_xlabel("Lãi / Lỗ theo đơn vị R")
 
 # Panel 3: So sánh Sharpe Ratio In-Sample vs Out-of-Sample
 ax = axes[2]
-models_cmp = [f"VN30 SMC ({best_vn_mode})", best_btc_lbl, "BTC 1D->4H Long (3R)"]
+models_cmp = [f"VN30 SMC ({best_vn_mode})", best_btc_lbl] + CMP_LBLS
 xm = np.arange(len(models_cmp))
 piv_sh = isoos_df.pivot(index="Model", columns="Period", values="Sharpe").reindex(models_cmp)
 is_sh = piv_sh["In-Sample (2020-2023)"].fillna(0).to_numpy()
@@ -959,7 +1025,7 @@ for i, (a, b) in enumerate(zip(is_sh, oos_sh)):
     ax.text(i - w/2, a + (0.04 if a >= 0 else -0.10), f"{a:.2f}", ha="center", fontsize=8.5)
     ax.text(i + w/2, b + (0.04 if b >= 0 else -0.10), f"{b:.2f}", ha="center", fontsize=8.5, fontweight="bold")
 ax.set_xticks(xm)
-ax.set_xticklabels(["VN30 SMC", "BTC Best", "BTC 1D→4H 3R"], rotation=10)
+ax.set_xticklabels([m.replace(" Long", "\\n") for m in models_cmp], fontsize=8)
 ax.set_title("3. Kiểm chứng Chống Overfitting: Sharpe IS vs OOS")
 ax.set_ylabel("Sharpe Ratio")
 ax.legend(fontsize=8.5)
@@ -1017,12 +1083,16 @@ Bạn đã hoàn thành toàn bộ quy trình học Phân tích Kỹ thuật the
 3. **`03_smc_poi_fvg_ob_premium_discount.ipynb`:** Vùng POI (`FVG` tách `ATO Gap` vs `Intraday`, `Order Block`, `Premium/Discount 50%`).
 4. **`04_smc_multi_timeframe_confluence.ipynb`:** Hợp lưu Đa khung thời gian (`1D → 4H/1H`) & hiệu ứng thu hẹp Stop-Loss `4× – 7.2×`.
 5. **`05_smc_strategy_backtest_validation.ipynb`:** Backtest sự kiện chuẩn Quant có phí/thuế, T+2.5, quản trị vốn 1%, đối chiếu Buy & Hold và kiểm chứng **In-Sample vs Out-of-Sample**.
+
+### Kết luận trung thực từ backtest
+- **Chứng khoán VN:** trên toàn rổ 29 mã, chiến lược **không có lợi thế đáng tin** (Hybrid `PF 1.05`; biến thể chọn theo In-Sample có OOS `PF 0.95`) và thua xa Buy & Hold. Kết quả đẹp trên 10 mã chọn tay chủ yếu là **Selection Bias**.
+- **BTC `1D→4H` Hybrid:** còn dương sau khi kiểm tra SL ngay trên nến vào lệnh (`PF 1.75`, `MaxDD -8.5%`), nhưng chỉ **55 lệnh** và Sharpe `0.85` vẫn thấp hơn Buy & Hold (`1.07`). Đây là giả thuyết đáng theo dõi, chưa phải lợi thế đã được chứng minh.
 """
 ))
 
 nb["cells"] = cells
 
-out_nb = Path("/home/antigravity/ta_smc_kaggle/notebooks/05_smc_strategy_backtest_validation.ipynb")
+out_nb = Path(__file__).resolve().parent.parent / "notebooks" / "05_smc_strategy_backtest_validation.ipynb"
 out_nb.parent.mkdir(parents=True, exist_ok=True)
 with open(out_nb, "w", encoding="utf-8") as f:
     nbf.write(nb, f)

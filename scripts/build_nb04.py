@@ -843,7 +843,7 @@ Chúng ta đã có trọn vẹn 4 mảnh ghép khoa học của hệ thống SMC
 
 nb["cells"] = cells
 
-out_nb = Path("/home/antigravity/ta_smc_kaggle/notebooks/04_smc_multi_timeframe_confluence.ipynb")
+out_nb = Path(__file__).resolve().parent.parent / "notebooks" / "04_smc_multi_timeframe_confluence.ipynb"
 out_nb.parent.mkdir(parents=True, exist_ok=True)
 with open(out_nb, "w", encoding="utf-8") as f:
     nbf.write(nb, f)

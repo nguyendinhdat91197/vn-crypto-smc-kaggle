@@ -1,0 +1,4 @@
+Universe,Trades,WinRate (%),Profit Factor,Expectancy (R),Total Ret (%),CAGR (%),MaxDD (%),Sharpe,Calmar
+10 mã chọn tay,109,41.3,1.43,0.48,44.1,7.6,-17.5,0.74,0.43
+Toàn bộ rổ (29 mã),158,34.2,1.05,0.1,11.6,2.2,-29.5,0.24,0.08
+Các mã không được chọn (19 mã),166,29.5,0.83,-0.11,-16.3,-3.5,-36.2,-0.24,-0.1

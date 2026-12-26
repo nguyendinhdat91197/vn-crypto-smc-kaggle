@@ -778,7 +778,7 @@ Sau 3 bước, bạn đã có trọn bộ 3 trụ cột cốt lõi của SMC:
 
 nb["cells"] = cells
 
-out_nb = Path("/home/antigravity/ta_smc_kaggle/notebooks/03_smc_poi_fvg_ob_premium_discount.ipynb")
+out_nb = Path(__file__).resolve().parent.parent / "notebooks" / "03_smc_poi_fvg_ob_premium_discount.ipynb"
 out_nb.parent.mkdir(parents=True, exist_ok=True)
 with open(out_nb, "w", encoding="utf-8") as f:
     nbf.write(nb, f)

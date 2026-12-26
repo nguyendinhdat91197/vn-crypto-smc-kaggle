@@ -1,7 +1,11 @@
 Model,Period,Trades,WinRate (%),Profit Factor,Expectancy (R),Total Ret (%),MaxDD (%),Sharpe
-VN30 SMC (hybrid),In-Sample (2020-2023),65,46.2,1.87,0.71,59.9,-17.9,1.07
-VN30 SMC (hybrid),Out-of-Sample (2023-2025),43,34.9,1.06,0.17,-0.8,-17.2,0.01
+VN30 SMC (3R),In-Sample (2020-2023),157,33.1,1.19,0.21,32.2,-32.5,0.68
+VN30 SMC (3R),Out-of-Sample (2023-2025),96,28.1,0.95,0.05,-7.3,-20.2,-0.21
 BTC 1D->4H Long (Hybrid),In-Sample (2020-2023),27,37.0,1.27,0.2,4.9,-8.5,0.32
-BTC 1D->4H Long (Hybrid),Out-of-Sample (2023-2025),27,40.7,2.74,1.3,38.6,-6.6,1.76
+BTC 1D->4H Long (Hybrid),Out-of-Sample (2023-2025),28,39.3,2.13,0.85,24.9,-7.7,1.4
 BTC 1D->4H Long (3R),In-Sample (2020-2023),29,27.6,1.05,0.05,1.1,-10.2,0.09
-BTC 1D->4H Long (3R),Out-of-Sample (2023-2025),30,40.0,1.77,0.54,17.0,-7.2,1.1
+BTC 1D->4H Long (3R),Out-of-Sample (2023-2025),30,36.7,1.56,0.41,12.6,-10.6,0.86
+Benchmark: VNINDEX,In-Sample (2020-2023),0,-,-,-,49.8,-40.3,0.77
+Benchmark: VNINDEX,Out-of-Sample (2023-2025),0,-,-,-,23.5,-18.1,0.7
+Benchmark: BTC,In-Sample (2020-2023),0,-,-,-,160.1,-76.6,0.81
+Benchmark: BTC,Out-of-Sample (2023-2025),0,-,-,-,288.1,-28.1,1.65

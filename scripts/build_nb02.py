@@ -642,7 +642,7 @@ Tuy nhiên, trong SMC ta **KHÔNG đuổi giá ngay lúc BOS xảy ra** — mà 
 
 nb["cells"] = cells
 
-out_nb = Path("/home/antigravity/ta_smc_kaggle/notebooks/02_smc_market_structure_bos_choch.ipynb")
+out_nb = Path(__file__).resolve().parent.parent / "notebooks" / "02_smc_market_structure_bos_choch.ipynb"
 out_nb.parent.mkdir(parents=True, exist_ok=True)
 with open(out_nb, "w", encoding="utf-8") as f:
     nbf.write(nb, f)
